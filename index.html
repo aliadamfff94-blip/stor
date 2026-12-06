@@ -1645,10 +1645,7 @@
         renderMyOrders();
         document.getElementById('my-orders-modal').classList.remove('hidden');
         if (window.lucide) lucide.createIcons();
-      const ptsBtn = document.getElementById('points-pill');
-      if (ptsBtn) ptsBtn.addEventListener('click', () => loadFromSupabase(true));
-      loadFromSupabase();
-      setInterval(() => loadFromSupabase(false), 15000);
+
       });
 
       document.getElementById('close-my-orders-btn').addEventListener('click', () => {
@@ -2338,6 +2335,10 @@
         }, 700);
       }
       if (window.lucide) lucide.createIcons();
+      const ptsBtn = document.getElementById('points-pill');
+      if (ptsBtn) ptsBtn.addEventListener('click', () => loadFromSupabase(true));
+      loadFromSupabase(false);
+      setInterval(() => loadFromSupabase(false), 15000);
     })();
   </script>
 </body>
