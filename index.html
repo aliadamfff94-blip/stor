@@ -115,7 +115,7 @@
       <!-- Actions -->
       <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
         <!-- Points Pill -->
-        <div id="points-pill" class="flex items-center gap-1 rounded-full border border-[#53FC18]/30 bg-[#0d160e] px-2 py-1 sm:px-3 sm:py-1.5 text-[11px] sm:text-sm font-bold shrink-0">
+        <div id="points-pill" title="اضغط لتحديث النقاط" class="cursor-pointer flex items-center gap-1 rounded-full border border-[#53FC18]/30 bg-[#0d160e] px-2 py-1 sm:px-3 sm:py-1.5 text-[11px] sm:text-sm font-bold shrink-0">
           <span class="inline-flex h-4 w-4 sm:h-5 sm:w-5 items-center justify-center rounded-full bg-[#53FC18] text-[10px] font-black text-black">K</span>
           <span id="user-points-display" class="text-[#53FC18] tabular-nums">0</span>
         </div>
@@ -986,22 +986,18 @@
         return await res.json();
       }
 
-      async function loadFromSupabase() {
+      async function loadFromSupabase(showMsg) {
         try {
           let usersData = null, ordersData = null, promosData = null;
-          if (sbClient) {
-            const [uRes, oRes, pRes] = await Promise.all([
-              sbClient.from('store_users').select('*').order('points', { ascending: false }),
-              sbClient.from('store_orders').select('*').order('created_at', { ascending: false }),
-              sbClient.from('promo_codes').select('*')
-            ]);
-            usersData = uRes && Array.isArray(uRes.data) ? uRes.data : null;
-            ordersData = oRes && Array.isArray(oRes.data) ? oRes.data : null;
-            promosData = pRes && Array.isArray(pRes.data) ? pRes.data : null;
+          try { usersData = await sbRestGet('store_users', 'select=*&order=points.desc'); } catch (e) {}
+          try { ordersData = await sbRestGet('store_orders', 'select=*&order=created_at.desc'); } catch (e) {}
+          try { promosData = await sbRestGet('promo_codes', 'select=*'); } catch (e) {}
+          if (!usersData && sbClient) {
+            try {
+              const r = await sbClient.from('store_users').select('*').order('points', { ascending: false });
+              if (r && Array.isArray(r.data)) usersData = r.data;
+            } catch (e) {}
           }
-          if (!usersData) usersData = await sbRestGet('store_users', 'select=*&order=points.desc');
-          if (!ordersData) ordersData = await sbRestGet('store_orders', 'select=*&order=created_at.desc');
-          if (!promosData) promosData = await sbRestGet('promo_codes', 'select=*');
 
           const uRes = { data: usersData };
           const oRes = { data: ordersData };
@@ -1062,6 +1058,9 @@
             renderKingOrders();
             renderKingUsersList();
             renderPromoCodes();
+          }
+          if (showMsg) {
+            showTopAlert(state.user ? ('تم تحديث الرصيد: ' + state.points + ' K') : 'تم تحديث بيانات المتجر');
           }
         } catch (e) {}
       }
@@ -1646,8 +1645,10 @@
         renderMyOrders();
         document.getElementById('my-orders-modal').classList.remove('hidden');
         if (window.lucide) lucide.createIcons();
+      const ptsBtn = document.getElementById('points-pill');
+      if (ptsBtn) ptsBtn.addEventListener('click', () => loadFromSupabase(true));
       loadFromSupabase();
-      setInterval(loadFromSupabase, 15000);
+      setInterval(() => loadFromSupabase(false), 15000);
       });
 
       document.getElementById('close-my-orders-btn').addEventListener('click', () => {
