@@ -1030,6 +1030,7 @@
           saveState();
           applyConfigToUI();
       loadFromSupabase();
+      setInterval(loadFromSupabase, 15000);
           renderAuthUI();
           renderLeaderboard();
           if (isKing()) {
@@ -1081,7 +1082,28 @@
           state.points = entry.points;
           state.displayName = entry.displayName;
         }
-        sbSyncUser(entry);
+        if (typeof deltaPoints === 'number' || typeof setExact === 'number') {
+          sbSyncUser(entry);
+        } else if (sbClient) {
+          (async () => {
+            try {
+              const key = entry.username.toLowerCase();
+              const { data } = await sbClient.from('store_users').select('*').eq('username', key).maybeSingle();
+              if (data) {
+                entry.points = Number(data.points || 0);
+                if (data.display_name) entry.displayName = data.display_name;
+                if (state.user && state.user.toLowerCase() === key) {
+                  state.points = entry.points;
+                  state.displayName = entry.displayName;
+                }
+                saveState();
+                renderAll();
+              } else {
+                sbSyncUser(entry);
+              }
+            } catch (e) {}
+          })();
+        }
         return entry;
       }
 
