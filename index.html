@@ -1029,8 +1029,6 @@
 
           saveState();
           applyConfigToUI();
-      loadFromSupabase();
-      setInterval(loadFromSupabase, 15000);
           renderAuthUI();
           renderLeaderboard();
           if (isKing()) {
@@ -1097,7 +1095,8 @@
                   state.displayName = entry.displayName;
                 }
                 saveState();
-                renderAll();
+                renderAuthUI();
+                renderLeaderboard();
               } else {
                 sbSyncUser(entry);
               }
@@ -1620,6 +1619,8 @@
         renderMyOrders();
         document.getElementById('my-orders-modal').classList.remove('hidden');
         if (window.lucide) lucide.createIcons();
+      loadFromSupabase();
+      setInterval(loadFromSupabase, 15000);
       });
 
       document.getElementById('close-my-orders-btn').addEventListener('click', () => {
