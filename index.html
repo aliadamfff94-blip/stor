@@ -974,6 +974,7 @@
         } catch (e) {}
       }
 
+      let lastSbDiag = '';
       async function sbRestGet(table, query) {
         const res = await fetch(`${SUPABASE_URL}/rest/v1/${table}?${query}`, {
           cache: 'no-store',
@@ -981,22 +982,32 @@
             'apikey': SUPABASE_KEY
           }
         });
-        if (!res.ok) return null;
+        if (!res.ok) {
+          const txt = await res.text().catch(() => '');
+          throw new Error('HTTP ' + res.status + ' ' + txt.slice(0, 60));
+        }
         return await res.json();
       }
 
       async function loadFromSupabase(showMsg) {
         try {
           let usersData = null, ordersData = null, promosData = null;
-          try { usersData = await sbRestGet('store_users', 'select=*&order=points.desc'); } catch (e) {}
-          try { ordersData = await sbRestGet('store_orders', 'select=*&order=created_at.desc'); } catch (e) {}
-          try { promosData = await sbRestGet('promo_codes', 'select=*'); } catch (e) {}
-          if (!usersData && sbClient) {
+          lastSbDiag = '';
+          if (sbClient) {
             try {
               const r = await sbClient.from('store_users').select('*').order('points', { ascending: false });
               if (r && Array.isArray(r.data)) usersData = r.data;
-            } catch (e) {}
+              else if (r && r.error) lastSbDiag = r.error.message || 'SDK error';
+            } catch (e) { lastSbDiag = e.message; }
+          } else {
+            lastSbDiag = 'no sbClient';
           }
+          if (!usersData) {
+            try { usersData = await sbRestGet('store_users', 'select=*&order=points.desc'); }
+            catch (e) { lastSbDiag = (lastSbDiag ? lastSbDiag + ' | ' : '') + e.message; }
+          }
+          try { ordersData = await sbRestGet('store_orders', 'select=*&order=created_at.desc'); } catch (e) {}
+          try { promosData = await sbRestGet('promo_codes', 'select=*'); } catch (e) {}
 
           const uRes = { data: usersData };
           const oRes = { data: ordersData };
@@ -1059,7 +1070,17 @@
             renderPromoCodes();
           }
           if (showMsg) {
-            showTopAlert(state.user ? ('تم تحديث الرصيد: ' + state.points + ' K') : 'تم تحديث بيانات المتجر');
+            if (!usersData) {
+              showTopAlert('خطأ اتصال: ' + (lastSbDiag || 'فشل جلب البيانات'));
+            } else {
+              const curKey = (state.user || '').trim().toLowerCase();
+              const matched = usersData.find(u => (u.username || '').trim().toLowerCase() === curKey);
+              if (state.user && !matched) {
+                showTopAlert('الحساب (' + state.user + ') غير مطابق: ' + usersData.map(u => u.username + ':' + u.points).slice(0, 3).join(' | '));
+              } else {
+                showTopAlert(state.user ? ('تم تحديث الرصيد: ' + state.points + ' K') : ('متصدر: ' + (usersData[0] ? usersData[0].username + ' ' + usersData[0].points + 'K' : '0')));
+              }
+            }
           }
         } catch (e) {}
       }
