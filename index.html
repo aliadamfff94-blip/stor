@@ -744,7 +744,10 @@
 
       <!-- Tab: Products & Images Editor -->
       <div class="ed-panel hidden space-y-4 text-sm" data-panel="products">
-        <p class="text-xs text-zinc-400">يمكنك تعديل اسم المنتج وسعره، أو رفع صورة جديدة من جهازك لكل منتج:</p>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <p class="text-xs text-zinc-400">يمكنك تعديل اسم المنتج وسعره، أو رفع صورة جديدة من جهازك لكل منتج:</p>
+          <button id="restore-default-prods-btn" type="button" class="rounded-xl border border-[#53FC18]/40 bg-[#53FC18]/10 px-3 py-1.5 text-[11px] font-black text-[#53FC18] hover:bg-[#53FC18] hover:text-black transition">🔄 استعادة المنتجات المحذوفة</button>
+        </div>
         <div id="products-editor-list" class="space-y-2.5 max-h-64 overflow-y-auto pr-1"></div>
 
         <div class="rounded-2xl border border-white/10 bg-black/40 p-3.5 space-y-2.5">
@@ -754,6 +757,7 @@
             <input id="new-prod-price" type="number" min="1" placeholder="السعر بالنقاط" class="rounded-xl border border-white/15 bg-black/60 px-3 py-2 text-xs text-white" />
             <select id="new-prod-cat" class="rounded-xl border border-white/15 bg-black/60 px-3 py-2 text-xs text-white">
               <option value="ff">فري فاير</option>
+              <option value="services">خدمات البث (رسالة صوتية)</option>
               <option value="donate">تبرع</option>
             </select>
           </div>
@@ -2441,6 +2445,21 @@
         renderProducts();
         applyConfigToUI();
         showTopAlert('تم حذف المنتج');
+      });
+
+      document.getElementById('restore-default-prods-btn').addEventListener('click', () => {
+        let added = 0;
+        DEFAULT_PRODUCTS.forEach(dp => {
+          if (!state.products.some(p => p.id === dp.id)) {
+            state.products.unshift({ ...dp });
+            added++;
+          }
+        });
+        saveState();
+        renderProductsEditor();
+        renderProducts();
+        applyConfigToUI();
+        showTopAlert(added ? ('تمت استعادة ' + added + ' منتج محذوف بنجاح!') : 'جميع المنتجات الافتراضية موجودة بالفعل.');
       });
 
       document.getElementById('new-prod-file').addEventListener('change', (e) => {
