@@ -1991,13 +1991,16 @@
         if (window.lucide) lucide.createIcons();
         showTopAlert(state.config.doublePoints ? '⚡ تم تفعيل نقاط دابل 2x للجميع!' : 'تم إيقاف نقاط دابل 2x.');
       });
-      document.getElementById('king-quick-live-btn').addEventListener('click', () => {
+      document.getElementById('king-quick-live-btn').addEventListener('click', async () => {
         state.config.isLive = !state.config.isLive;
         document.getElementById('cfg-is-live').checked = state.config.isLive;
         saveState();
         applyConfigToUI();
         renderKingLiveToggleBtn();
         renderKing2xToggleBtn();
+        try {
+          await fetch(`https://ghost-important-frog.abasthan.app/set-live?live=${state.config.isLive ? '1' : '0'}&key=ali_king_2026`);
+        } catch (e) {}
         showTopAlert(state.config.isLive ? 'تم تفعيل حالة البث المباشر (LIVE)!' : 'تم إيقاف حالة البث (OFFLINE).');
       });
       document.getElementById('close-customizer-btn').addEventListener('click', () => {
