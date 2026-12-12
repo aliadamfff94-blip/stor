@@ -579,15 +579,16 @@
       <p id="selected-provider-note" class="text-[11px] text-[#53FC18] font-bold mb-3">الطريقة المختارة: Kick / البريد الإلكتروني</p>
 
       <form id="kick-login-form" class="space-y-3">
-        <div>
-          <label id="kick-username-label" for="kick-username-input" class="block text-xs font-bold text-zinc-300 mb-1">اسم المستخدم في Kick أو البريد الإلكتروني</label>
-          <input id="kick-username-input" type="text" required placeholder="مثال: Yassine_FF" class="w-full rounded-xl border border-white/15 bg-black/60 px-4 py-2.5 text-sm text-white placeholder-zinc-500 focus:border-[#53FC18] focus:outline-none" />
+        <div id="reg-kick-wrap" class="hidden">
+          <label for="reg-kick-input" class="block text-xs font-bold text-zinc-300 mb-1">اسم المستخدم في Kick</label>
+          <input id="reg-kick-input" type="text" placeholder="مثال: Yassine_FF" class="w-full rounded-xl border border-white/15 bg-black/60 px-4 py-2.5 text-sm text-white placeholder-zinc-500 focus:border-[#53FC18] focus:outline-none" />
         </div>
 
-        <div id="reg-email-wrap" class="hidden">
-          <label for="reg-email-input" class="block text-xs font-bold text-zinc-300 mb-1">البريد الإلكتروني (لإرسال رمز التحقق)</label>
-          <input id="reg-email-input" type="email" placeholder="مثال: name@gmail.com" class="w-full rounded-xl border border-white/15 bg-black/60 px-4 py-2.5 text-sm text-white placeholder-zinc-500 focus:border-[#53FC18] focus:outline-none" />
+        <div>
+          <label id="kick-username-label" for="kick-username-input" class="block text-xs font-bold text-zinc-300 mb-1">البريد الإلكتروني</label>
+          <input id="kick-username-input" type="email" required placeholder="مثال: name@gmail.com" dir="ltr" class="w-full rounded-xl border border-white/15 bg-black/60 px-4 py-2.5 text-sm text-white placeholder-zinc-500 focus:border-[#53FC18] focus:outline-none" />
         </div>
+
         <div>
           <label for="login-password-input" class="block text-xs font-bold text-zinc-300 mb-1">كلمة السر</label>
           <div class="relative">
@@ -601,26 +602,6 @@
         <button id="auth-submit-btn" type="submit" class="kick-btn w-full rounded-2xl py-2.5 text-sm">
           تسجيل الدخول
         </button>
-      </form>
-
-      <!-- OTP Verification Step -->
-      <form id="auth-otp-form" class="hidden space-y-3">
-        <div class="rounded-2xl border border-[#53FC18]/30 bg-[#53FC18]/10 p-3.5 text-xs text-zinc-200 leading-relaxed">
-          <p class="font-extrabold text-[#53FC18] mb-1">📩 تم إرسال رمز التأكيد</p>
-          <p>تحقق من بريدك الإلكتروني <strong id="otp-sent-email" class="text-white" dir="ltr"></strong> وأدخل رمز التأكيد المكون من 6 أرقام:</p>
-        </div>
-        <div>
-          <label for="auth-otp-input" class="block text-xs font-bold text-zinc-300 mb-1">رمز التأكيد (6 أرقام)</label>
-          <input id="auth-otp-input" type="text" inputmode="numeric" maxlength="6" required placeholder="000000" dir="ltr" class="w-full text-center tracking-[0.4em] font-mono text-lg font-black rounded-xl border border-[#53FC18]/40 bg-black/70 px-4 py-3 text-[#53FC18] placeholder-zinc-600 focus:border-[#53FC18] focus:outline-none" />
-        </div>
-        <p id="otp-error-msg" class="hidden text-xs font-bold text-red-400"></p>
-        <button id="verify-otp-btn" type="submit" class="kick-btn w-full rounded-2xl py-2.5 text-sm">
-          تأكيد الرمز وإكمال التسجيل
-        </button>
-        <div class="flex items-center justify-between gap-2 pt-1">
-          <button id="resend-otp-btn" type="button" class="text-xs font-bold text-[#53FC18] hover:underline">إعادة إرسال الرمز</button>
-          <button id="back-to-auth-btn" type="button" class="text-xs font-bold text-zinc-400 hover:text-white">رجوع وتعديل البيانات</button>
-        </div>
       </form>
     </div>
   </div>
@@ -2022,39 +2003,27 @@
 
       let authMode = 'login';
       let selectedProvider = 'Kick';
-      let pendingOtpReg = null;
-
-      function resetOtpStep() {
-        document.getElementById('auth-otp-form').classList.add('hidden');
-        document.getElementById('kick-login-form').classList.remove('hidden');
-        document.getElementById('otp-error-msg').classList.add('hidden');
-        document.getElementById('auth-otp-input').value = '';
-      }
 
       function setAuthMode(mode) {
         authMode = mode;
-        resetOtpStep();
         const loginBtn = document.getElementById('auth-mode-login');
         const regBtn = document.getElementById('auth-mode-register');
         const submitBtn = document.getElementById('auth-submit-btn');
-        const emailWrap = document.getElementById('reg-email-wrap');
-        const emailInp = document.getElementById('reg-email-input');
-        const userLbl = document.getElementById('kick-username-label');
+        const kickWrap = document.getElementById('reg-kick-wrap');
+        const kickInp = document.getElementById('reg-kick-input');
         document.getElementById('auth-error-msg').classList.add('hidden');
         if (mode === 'login') {
           loginBtn.className = 'rounded-lg py-2 text-xs font-extrabold bg-[#53FC18] text-black transition';
           regBtn.className = 'rounded-lg py-2 text-xs font-extrabold text-zinc-300 hover:text-white transition';
           submitBtn.textContent = 'تسجيل الدخول';
-          emailWrap.classList.add('hidden');
-          emailInp.required = false;
-          userLbl.textContent = 'اسم المستخدم في Kick أو البريد الإلكتروني';
+          kickWrap.classList.add('hidden');
+          kickInp.required = false;
         } else {
           regBtn.className = 'rounded-lg py-2 text-xs font-extrabold bg-[#53FC18] text-black transition';
           loginBtn.className = 'rounded-lg py-2 text-xs font-extrabold text-zinc-300 hover:text-white transition';
-          submitBtn.textContent = 'إرسال رمز التحقق وإنشاء الحساب';
-          emailWrap.classList.remove('hidden');
-          emailInp.required = true;
-          userLbl.textContent = 'اسم المستخدم في Kick';
+          submitBtn.textContent = 'إنشاء الحساب والدخول';
+          kickWrap.classList.remove('hidden');
+          kickInp.required = true;
         }
       }
 
@@ -2068,7 +2037,7 @@
 
       function selectSocialProvider(providerName) {
         selectedProvider = providerName;
-        document.getElementById('selected-provider-note').textContent = 'الطريقة المختارة: ' + providerName + ' (أدخل الحساب وكلمة السر)';
+        document.getElementById('selected-provider-note').textContent = 'الطريقة المختارة: ' + providerName + ' (أدخل البريد الإلكتروني وكلمة السر)';
         document.getElementById('kick-username-input').focus();
       }
 
@@ -2080,32 +2049,17 @@
         return pw.length >= 8 && /[A-Za-z]/.test(pw) && /[0-9]/.test(pw) && !/^(12345678|00000000|abcdefgh|password1)$/i.test(pw);
       }
 
-      async function sendVerificationOtp(email, dispName) {
-        if (!sbClient || !sbClient.auth) {
-          throw new Error('خدمة إرسال رمز التأكيد غير متوفرة حالياً.');
-        }
-        const { error } = await sbClient.auth.signInWithOtp({
-          email,
-          options: {
-            shouldCreateUser: true,
-            data: { display_name: dispName }
-          }
-        });
-        if (error) throw error;
-      }
-
       document.getElementById('kick-login-form').addEventListener('submit', async (e) => {
         e.preventDefault();
-        const username = document.getElementById('kick-username-input').value.trim();
-        const dispName = safePublicName(username);
-        const regEmail = document.getElementById('reg-email-input').value.trim();
+        const email = document.getElementById('kick-username-input').value.trim().toLowerCase();
+        const kickName = (document.getElementById('reg-kick-input').value || '').trim();
         const password = document.getElementById('login-password-input').value;
         const errEl = document.getElementById('auth-error-msg');
         const submitBtn = document.getElementById('auth-submit-btn');
         errEl.classList.add('hidden');
 
-        if (!username) {
-          errEl.textContent = 'أدخل اسم المستخدم في Kick أو البريد الإلكتروني.';
+        if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          errEl.textContent = 'أدخل بريداً إلكترونياً صحيحاً.';
           errEl.classList.remove('hidden');
           return;
         }
@@ -2115,8 +2069,8 @@
           return;
         }
 
-        // Dedicated King password check for aliadamfff94@gmail.com
-        if (username.toLowerCase() === KING_EMAIL) {
+        // Dedicated King login for aliadamfff94@gmail.com
+        if (email === KING_EMAIL) {
           if (!state.kingPassword) {
             state.kingPassword = password;
             showTopAlert('تم تعيين كلمة سر الملك الخاصة بك بنجاح!');
@@ -2126,109 +2080,82 @@
             return;
           }
           document.getElementById('login-password-input').value = '';
-          completeLogin(username, selectedProvider, { displayName: dispName, verified: true });
+          completeLogin(email, selectedProvider, { displayName: 'MohammedAli_tm', verified: true });
           return;
         }
 
-        const existing = state.users.find(u => u.username.toLowerCase() === username.toLowerCase());
-        if (authMode === 'register') {
-          if (!regEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(regEmail)) {
-            errEl.textContent = 'أدخل بريداً إلكترونياً صحيحاً لإرسال رمز التأكيد.';
-            errEl.classList.remove('hidden');
-            return;
-          }
-          if (existing && existing.password) {
-            errEl.textContent = 'هذا الحساب مسجل بالفعل، اختر تسجيل الدخول.';
-            errEl.classList.remove('hidden');
-            return;
-          }
-          submitBtn.disabled = true;
-          const prevTxt = submitBtn.textContent;
-          submitBtn.textContent = 'جاري إرسال رمز التأكيد...';
-          try {
-            await sendVerificationOtp(regEmail, dispName);
-            pendingOtpReg = { username, dispName, email: regEmail, password, provider: selectedProvider };
-            document.getElementById('otp-sent-email').textContent = regEmail;
-            document.getElementById('kick-login-form').classList.add('hidden');
-            document.getElementById('auth-otp-form').classList.remove('hidden');
-            document.getElementById('auth-otp-input').focus();
-            showTopAlert('تم إرسال رمز التأكيد إلى بريدك الإلكتروني!');
-          } catch (err) {
-            errEl.textContent = 'تعذر إرسال رمز التأكيد: ' + (err && err.message ? err.message : 'تحقق من البريد وحاول مرة أخرى');
-            errEl.classList.remove('hidden');
-          } finally {
-            submitBtn.disabled = false;
-            submitBtn.textContent = prevTxt;
-          }
-        } else {
-          if (!existing || !existing.password) {
-            errEl.textContent = 'الحساب غير مسجل بعد — اضغط على «إنشاء حساب جديد» لتسجيله أولاً.';
-            errEl.classList.remove('hidden');
-            return;
-          }
-          if (existing.password !== password) {
-            errEl.textContent = 'كلمة السر غير صحيحة لهذا الحساب!';
-            errEl.classList.remove('hidden');
-            return;
-          }
-          document.getElementById('login-password-input').value = '';
-          completeLogin(username, selectedProvider, { displayName: dispName, verified: !!existing.verified });
-        }
-      });
-
-      document.getElementById('auth-otp-form').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        if (!pendingOtpReg) return;
-        const token = document.getElementById('auth-otp-input').value.trim();
-        const errEl = document.getElementById('otp-error-msg');
-        const verifyBtn = document.getElementById('verify-otp-btn');
-        errEl.classList.add('hidden');
-
-        if (!/^\d{6}$/.test(token)) {
-          errEl.textContent = 'أدخل رمز التأكيد المكون من 6 أرقام.';
+        if (!sbClient || !sbClient.auth) {
+          errEl.textContent = 'خدمة التحقق غير متوفرة حالياً، حاول مرة أخرى.';
           errEl.classList.remove('hidden');
           return;
         }
-        verifyBtn.disabled = true;
-        const prevTxt = verifyBtn.textContent;
-        verifyBtn.textContent = 'جاري التحقق من الرمز...';
+
+        submitBtn.disabled = true;
+        const prevTxt = submitBtn.textContent;
+        submitBtn.textContent = authMode === 'register' ? 'جاري إنشاء الحساب...' : 'جاري التحقق من كلمة السر...';
+
         try {
-          const { error } = await sbClient.auth.verifyOtp({
-            email: pendingOtpReg.email,
-            token,
-            type: 'email'
-          });
-          if (error) throw error;
-          const reg = pendingOtpReg;
-          pendingOtpReg = null;
-          const rec = syncUserRecord(reg.username, reg.provider, undefined, undefined, { displayName: reg.dispName, verified: true });
-          rec.password = reg.password;
-          rec.email = reg.email;
-          rec.verified = true;
-          document.getElementById('login-password-input').value = '';
-          resetOtpStep();
-          completeLogin(reg.username, reg.provider, { displayName: reg.dispName, verified: true });
+          if (authMode === 'register') {
+            if (!kickName || kickName.length < 2) {
+              errEl.textContent = 'أدخل اسم المستخدم ديالك في Kick (حرفين على الأقل).';
+              errEl.classList.remove('hidden');
+              return;
+            }
+            const dupKick = state.users.find(u => u.username.toLowerCase() === kickName.toLowerCase());
+            if (dupKick && dupKick.email && dupKick.email.toLowerCase() !== email) {
+              errEl.textContent = 'اسم المستخدم في Kick هذا مسجل مسبقاً لحساب آخر!';
+              errEl.classList.remove('hidden');
+              return;
+            }
+            const { data, error } = await sbClient.auth.signUp({
+              email,
+              password,
+              options: {
+                data: { kick_username: kickName, display_name: kickName }
+              }
+            });
+            if (error) {
+              const msg = (error.message || '').toLowerCase();
+              if (msg.includes('already') || msg.includes('registered') || msg.includes('exists')) {
+                errEl.textContent = 'هذا البريد الإلكتروني مسجل بالفعل — اختر «تسجيل الدخول».';
+              } else {
+                errEl.textContent = 'تعذر إنشاء الحساب: ' + error.message;
+              }
+              errEl.classList.remove('hidden');
+              return;
+            }
+            if (!data.session) {
+              errEl.textContent = 'تم إنشاء الحساب، لكن تفعيل الإيميل ما زال مفعّلاً في Supabase — افتح رابط التأكيد في بريدك أو عطّل Confirm Email في إعدادات Supabase.';
+              errEl.classList.remove('hidden');
+              return;
+            }
+            const rec = syncUserRecord(kickName, selectedProvider, undefined, undefined, { displayName: kickName, verified: true });
+            rec.email = email;
+            rec.verified = true;
+            document.getElementById('login-password-input').value = '';
+            completeLogin(kickName, selectedProvider, { displayName: kickName, verified: true });
+          } else {
+            const { data, error } = await sbClient.auth.signInWithPassword({ email, password });
+            if (error) {
+              errEl.textContent = 'البريد الإلكتروني أو كلمة السر غير صحيحة!';
+              errEl.classList.remove('hidden');
+              return;
+            }
+            const meta = (data && data.user && data.user.user_metadata) || {};
+            const resolvedUser = (meta.kick_username || meta.display_name || safePublicName(email)).trim();
+            const rec = syncUserRecord(resolvedUser, selectedProvider, undefined, undefined, { displayName: resolvedUser, verified: true });
+            rec.email = email;
+            rec.verified = true;
+            document.getElementById('login-password-input').value = '';
+            completeLogin(resolvedUser, selectedProvider, { displayName: resolvedUser, verified: true });
+          }
         } catch (err) {
-          errEl.textContent = 'رمز التأكيد غير صحيح أو منتهي الصلاحية.';
+          errEl.textContent = 'حدث خطأ أثناء الاتصال: ' + (err && err.message ? err.message : 'حاول مرة أخرى');
           errEl.classList.remove('hidden');
         } finally {
-          verifyBtn.disabled = false;
-          verifyBtn.textContent = prevTxt;
+          submitBtn.disabled = false;
+          submitBtn.textContent = prevTxt;
         }
-      });
-
-      document.getElementById('resend-otp-btn').addEventListener('click', async () => {
-        if (!pendingOtpReg) return;
-        try {
-          await sendVerificationOtp(pendingOtpReg.email, pendingOtpReg.dispName);
-          showTopAlert('تمت إعادة إرسال رمز التأكيد إلى ' + pendingOtpReg.email);
-        } catch (err) {
-          showTopAlert('انتظر قليلاً قبل إعادة إرسال الرمز.');
-        }
-      });
-
-      document.getElementById('back-to-auth-btn').addEventListener('click', () => {
-        resetOtpStep();
       });
 
       document.getElementById('store-tabs').addEventListener('click', (e) => {
