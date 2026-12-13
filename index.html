@@ -2156,6 +2156,7 @@
             sbAuthUserEmail = email;
             const loginId = email === KING_EMAIL ? email : kickName;
             const disp = email === KING_EMAIL ? 'MohammedAli_tm' : kickName;
+            try { await sbClient.rpc('register_store_user', { p_kick_username: loginId }); } catch (e) {}
             const rec = syncUserRecord(loginId, selectedProvider, undefined, undefined, { displayName: disp, verified: true });
             rec.verified = true;
             document.getElementById('login-password-input').value = '';
@@ -2234,29 +2235,54 @@
         speakRobotVoice(txt);
       });
 
-      document.getElementById('purchase-form').addEventListener('submit', (e) => {
+      document.getElementById('purchase-form').addEventListener('submit', async (e) => {
         e.preventDefault();
         if (!activeProduct) return;
         const pct = appliedPromo ? appliedPromo.pct : 0;
         const finalPrice = Math.max(0, Math.round(activeProduct.price * (1 - pct / 100)));
-        if (state.points < finalPrice) return;
         const gameId = document.getElementById('game-id-input').value.trim();
         if (!gameId) return;
 
-        syncUserRecord(state.user, state.provider, -finalPrice);
         const buyerPublic = state.displayName || safePublicName(state.user);
+        if (!sbClient) {
+          showTopAlert('تعذر الاتصال بالسيرفر، حاول مرة أخرى.');
+          return;
+        }
+        let rpcOrderId = null;
+        let paidOnServer = finalPrice;
+        try {
+          const { data: rpcRes, error: rpcErr } = await sbClient.rpc('purchase_item', {
+            p_product_id: activeProduct.id,
+            p_game_id: gameId,
+            p_promo_code: appliedPromo ? appliedPromo.code : null
+          });
+          if (rpcErr || !rpcRes || !rpcRes.ok) {
+            showTopAlert('تعذر إتمام الشراء: ' + (rpcErr ? rpcErr.message : 'تحقق من رصيدك'));
+            return;
+          }
+          state.points = Number(rpcRes.new_points || 0);
+          rpcOrderId = rpcRes.order_id || null;
+          paidOnServer = Number(rpcRes.final_price ?? finalPrice);
+          const rec = state.users.find(u => u.username.toLowerCase() === state.user.toLowerCase());
+          if (rec) rec.points = state.points;
+        } catch (err) {
+          showTopAlert('حدث خطأ في الاتصال بالسيرفر، لم يتم خصم أي نقاط.');
+          return;
+        }
+
         const newOrdObj = {
           id: 'ord-' + Date.now(),
+          dbId: rpcOrderId,
           buyer: buyerPublic,
+          buyerUsername: state.user,
           productTitle: activeProduct.title,
           gameId: gameId,
-          paidPoints: finalPrice,
+          paidPoints: paidOnServer,
           promoCode: appliedPromo ? appliedPromo.code : null,
           status: 'pending',
           time: new Date().toLocaleString('ar-MA')
         };
         state.orders.unshift(newOrdObj);
-        sbInsertOrder(newOrdObj);
         saveState();
         renderAuthUI();
         renderLeaderboard();
@@ -2272,7 +2298,7 @@
         showTopAlert('تم إرسال طلبك بنجاح! وصل لخانة الملك.');
       });
 
-      document.getElementById('tasks-grid').addEventListener('click', (e) => {
+      document.getElementById('tasks-grid').addEventListener('click', async (e) => {
         const btn = e.target.closest('.claim-task-btn');
         if (!btn) return;
         const id = btn.dataset.taskId;
@@ -2293,8 +2319,34 @@
         if (!state.claimedTasksByUser || typeof state.claimedTasksByUser !== 'object') state.claimedTasksByUser = {};
         if (!Array.isArray(state.claimedTasksByUser[uKey])) state.claimedTasksByUser[uKey] = [];
         if (!state.claimedTasksByUser[uKey].includes(id)) {
+          if (!sbClient) {
+            showTopAlert('تعذر الاتصال بالسيرفر، حاول مرة أخرى.');
+            return;
+          }
+          try {
+            const { data: tRes, error: tErr } = await sbClient.rpc('claim_store_task', {
+              p_task_id: id
+            });
+            if (tErr || !tRes || !tRes.ok) {
+              const msg = String(tErr && tErr.message ? tErr.message : '');
+              if (msg.toLowerCase().includes('already')) {
+                state.claimedTasksByUser[uKey].push(id);
+                saveState();
+                renderTasks();
+                showTopAlert('لقد استلمت مكافأة هذه المهمة مسبقاً!');
+              } else {
+                showTopAlert('تعذر احتساب المهمة: ' + (msg || 'حاول مرة أخرى'));
+              }
+              return;
+            }
+            state.points = Number(tRes.new_points || (state.points + reward));
+            const rec = state.users.find(u => u.username.toLowerCase() === uKey);
+            if (rec) rec.points = state.points;
+          } catch (e) {
+            showTopAlert('حدث خطأ في الاتصال بالسيرفر.');
+            return;
+          }
           state.claimedTasksByUser[uKey].push(id);
-          syncUserRecord(state.user, state.provider, reward);
           saveState();
           renderAuthUI();
           renderTasks();
@@ -2307,7 +2359,7 @@
       });
 
       // King Add / Adjust Points
-      document.getElementById('king-add-points-btn').addEventListener('click', () => {
+      document.getElementById('king-add-points-btn').addEventListener('click', async () => {
         if (!isKing()) return;
         const target = document.getElementById('king-add-user-name').value.trim();
         const pts = Number(document.getElementById('king-add-user-pts').value) || 0;
@@ -2315,6 +2367,7 @@
           showTopAlert('أدخل اسم المستخدم وعدد النقاط');
           return;
         }
+        try { if (sbClient) await sbClient.rpc('king_adjust_points', { p_target_username: target, p_delta: pts }); } catch (e) {}
         syncUserRecord(target, 'Kick / متجر MohammedAli_tm', pts);
         document.getElementById('king-add-user-name').value = '';
         saveState();
@@ -2349,8 +2402,12 @@
             let synced = false;
             try {
               if (sbClient) {
-                const { error } = await sbClient.from('store_users').update({ points: 0 }).neq('username', '');
-                if (!error) synced = true;
+                const { error: rErr } = await sbClient.rpc('king_reset_all_points');
+                if (!rErr) synced = true;
+                if (!synced) {
+                  const { error } = await sbClient.from('store_users').update({ points: 0 }).neq('username', '');
+                  if (!error) synced = true;
+                }
               }
             } catch (e) {}
             if (!synced) {
@@ -2375,11 +2432,13 @@
         });
       }
 
-      document.getElementById('king-users-list').addEventListener('click', (e) => {
+      document.getElementById('king-users-list').addEventListener('click', async (e) => {
+        if (!isKing()) return;
         const btn = e.target.closest('.king-uadj-btn');
         if (!btn) return;
         const target = btn.dataset.uadj;
         const delta = Number(btn.dataset.delta || 0);
+        try { if (sbClient) await sbClient.rpc('king_adjust_points', { p_target_username: target, p_delta: delta }); } catch (e) {}
         syncUserRecord(target, null, delta);
         saveState();
         renderKingUsersList();
