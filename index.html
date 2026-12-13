@@ -1994,6 +1994,7 @@
 
       document.getElementById('king-panel-btn').addEventListener('click', () => openCustomizerModal('orders'));
       document.getElementById('king-quick-2x-btn').addEventListener('click', () => {
+        if (!isKing()) return;
         state.config.doublePoints = !state.config.doublePoints;
         saveState();
         applyConfigToUI();
@@ -2002,6 +2003,7 @@
         showTopAlert(state.config.doublePoints ? '⚡ تم تفعيل نقاط دابل 2x للجميع!' : 'تم إيقاف نقاط دابل 2x.');
       });
       document.getElementById('king-quick-live-btn').addEventListener('click', async () => {
+        if (!isKing()) return;
         state.config.isLive = !state.config.isLive;
         document.getElementById('cfg-is-live').checked = state.config.isLive;
         saveState();
@@ -2009,7 +2011,13 @@
         renderKingLiveToggleBtn();
         renderKing2xToggleBtn();
         try {
-          await fetch(`https://ghost-important-frog.abasthan.app/set-live?live=${state.config.isLive ? '1' : '0'}&key=ali_king_2026`);
+          const { data } = await sbClient.auth.getSession();
+          const token = data && data.session ? data.session.access_token : '';
+          if (token) {
+            await fetch(`https://ghost-important-frog.abasthan.app/set-live?live=${state.config.isLive ? '1' : '0'}`, {
+              headers: { 'Authorization': 'Bearer ' + token }
+            });
+          }
         } catch (e) {}
         showTopAlert(state.config.isLive ? 'تم تفعيل حالة البث المباشر (LIVE)!' : 'تم إيقاف حالة البث (OFFLINE).');
       });
@@ -2300,6 +2308,7 @@
 
       // King Add / Adjust Points
       document.getElementById('king-add-points-btn').addEventListener('click', () => {
+        if (!isKing()) return;
         const target = document.getElementById('king-add-user-name').value.trim();
         const pts = Number(document.getElementById('king-add-user-pts').value) || 0;
         if (!target || !pts) {
@@ -2333,6 +2342,7 @@
       }
       if (resetConfirmBtn) {
         resetConfirmBtn.addEventListener('click', async () => {
+          if (!isKing()) return;
           resetConfirmBtn.disabled = true;
           resetConfirmBtn.textContent = 'جاري التصفير...';
           try {
